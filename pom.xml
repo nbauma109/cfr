@@ -148,6 +148,7 @@
                 <version>2.4</version>
                 <configuration>
                     <archive>
+                        <compress>false</compress>
                         <manifest>
                             <mainClass>org.benf.cfr.reader.Main</mainClass>
                             <!-- Not used by CFR, but maybe useful for other projects depending on CFR -->
@@ -161,6 +162,11 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
                 <version>3.0.1</version>
+                <configuration>
+                    <archive>
+                        <compress>false</compress>
+                    </archive>
+                </configuration>
                 <executions>
                     <execution>
                         <id>attach-sources</id>
@@ -183,6 +189,9 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <archive>
+                        <compress>false</compress>
+                    </archive>
                     <doctitle>CFR API</doctitle>
                     <title>CFR API</title>
                     <!-- NB: We don't use -html5, as it requires j9+, which not everyone has -->
