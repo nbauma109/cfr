@@ -3,6 +3,7 @@ package org.benf.cfr.reader.entities;
 import org.benf.cfr.reader.bytecode.analysis.parse.literal.TypedLiteral;
 import org.benf.cfr.reader.bytecode.analysis.types.ClassNameUtils;
 import org.benf.cfr.reader.bytecode.analysis.types.DeclarationAnnotationHelper;
+import org.benf.cfr.reader.bytecode.analysis.types.JavaArrayTypeInstance;
 import org.benf.cfr.reader.bytecode.analysis.types.JavaRefTypeInstance;
 import org.benf.cfr.reader.bytecode.analysis.types.JavaTypeInstance;
 import org.benf.cfr.reader.bytecode.analysis.types.MiscAnnotations;
@@ -140,6 +141,14 @@ public class Field implements KnowsRawSize, TypeUsageCollectable {
         }
     }
 
+    public JavaTypeInstance getDescriptorType() {
+        return ConstantPoolUtils.decodeTypeTok(cp.getUTF8Entry(descriptorIndex).getValue(), cp);
+    }
+
+    public String getDescriptor() {
+        return cp.getUTF8Entry(descriptorIndex).getValue();
+    }
+
     public JavaTypeInstance getJavaTypeInstance() {
         if (cachedDecodedType == null) {
             cachedDecodedType = generateTypeInstance();
@@ -149,6 +158,10 @@ public class Field implements KnowsRawSize, TypeUsageCollectable {
 
     void setDisambiguate() {
         disambiguate = true;
+    }
+
+    public String getOriginalFieldName() {
+        return fieldName;
     }
 
     public String getFieldName() {
@@ -227,9 +240,16 @@ public class Field implements KnowsRawSize, TypeUsageCollectable {
     }
 
     public void dump(Dumper d, String name, ClassFile owner, boolean asRecordField) {
-        JavaTypeInstance type = getJavaTypeInstance();
+        dump(d, name, owner, asRecordField, false);
+    }
 
-        List<AnnotationTableEntry> declarationAnnotations = MiscAnnotations.BasicAnnotations(attributes);
+    public void dump(Dumper d, String name, ClassFile owner, boolean asRecordField, boolean varargs) {
+        JavaTypeInstance type = getJavaTypeInstance();
+        if (varargs && type instanceof JavaArrayTypeInstance) {
+            type = ((JavaArrayTypeInstance) type).getVarArgTweak();
+        }
+
+        List<AnnotationTableEntry> declarationAnnotations = getDeclarationAnnotations();
         // If field is backing a record component, get annotations for component as well
         if (asRecordField) {
             declarationAnnotations = getRecordComponentAnnotations(owner, declarationAnnotations);
@@ -281,6 +301,10 @@ public class Field implements KnowsRawSize, TypeUsageCollectable {
         d.print(' ').fieldName(name, owner.getClassType(), false, false, true);
     }
 
+    public List<AnnotationTableEntry> getDeclarationAnnotations() {
+        return MiscAnnotations.BasicAnnotations(attributes);
+    }
+
     public boolean isAccessibleFrom(JavaRefTypeInstance maybeCaller, ClassFile classFile) {
         return VisibilityHelper.isVisibleTo(maybeCaller, classFile,
                 testAccessFlag(AccessFlag.ACC_PUBLIC),
@@ -288,3 +312,4 @@ public class Field implements KnowsRawSize, TypeUsageCollectable {
                 testAccessFlag(AccessFlag.ACC_PROTECTED));
     }
 }
+
