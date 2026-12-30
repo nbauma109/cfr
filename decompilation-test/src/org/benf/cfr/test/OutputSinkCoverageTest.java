@@ -176,6 +176,32 @@ class OutputSinkCoverageTest {
     }
 
     @Test
+    void discardsExplicitStringSummaryProgressAndExceptionSinks() {
+        OutputSinkFactory factory = new OutputSinkFactory() {
+            @Override
+            public List<SinkClass> getSupportedSinks(SinkType type, Collection<SinkClass> available) {
+                return Collections.singletonList(SinkClass.STRING);
+            }
+
+            @Override
+            public <T> Sink<T> getSink(SinkType type, SinkClass sinkClass) {
+                assertEquals(SinkClass.STRING, sinkClass);
+                return null;
+            }
+        };
+        SinkDumperFactory dumpers = new SinkDumperFactory(factory,
+                new OptionsImpl(Collections.<String, String>emptyMap()));
+        assertDoesNotThrow(() -> {
+            dumpers.getProgressDumper().analysingPath("sample.jar");
+            SummaryDumper summary = dumpers.getSummaryDumper();
+            summary.notify("summary marker");
+            summary.close();
+            dumpers.getExceptionDumper().noteException("missing.class", "exception marker",
+                    new IllegalArgumentException("missing"));
+        });
+    }
+
+    @Test
     void deliversStructuredExceptionsAndDiscardsNullExceptionSinks() {
         for (boolean discard : new boolean[]{false, true}) {
             List<SinkReturns.ExceptionMessage> messages = new ArrayList<>();
