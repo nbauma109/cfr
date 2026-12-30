@@ -42,6 +42,17 @@ class RecordMemberAnnotationsTest {
                 .matcher(output).find(), output);
     }
 
+    @Test
+    void retainsExplicitConstructorWhenAssignmentsAreNotImplicit() {
+        Path classFile = Paths.get("decompilation-test", "test-data", "precompiled_tests",
+                "java_16", "org", "benf", "cfr", "tests", "RecordTest6.class");
+        String output = decompile(classFile);
+        assertTrue(Pattern.compile("\\bRecordTest6\\s*\\(\\s*(?:java\\.lang\\.)?String\\s+firstName,\\s*(?:java\\.lang\\.)?String\\s+lastName,\\s*RecordTest2\\s+child\\s*\\)\\s*\\{")
+                .matcher(output).find(), output);
+        assertTrue(output.contains("this.firstName = \"fred\""), output);
+        assertTrue(output.contains("this.child = null"), output);
+    }
+
     private static String decompile(Path classFile) {
         assertTrue(Files.isRegularFile(classFile), "Missing compiled record fixture: " + classFile);
 
