@@ -1,6 +1,13 @@
 package org.benf.cfr.test;
 
 import org.benf.cfr.reader.api.CfrDriver;
+import org.benf.cfr.reader.bytecode.analysis.loc.BytecodeLoc;
+import org.benf.cfr.reader.bytecode.analysis.parse.expression.CastExpression;
+import org.benf.cfr.reader.bytecode.analysis.parse.expression.Literal;
+import org.benf.cfr.reader.bytecode.analysis.parse.literal.TypedLiteral;
+import org.benf.cfr.reader.bytecode.analysis.types.JavaRefTypeInstance;
+import org.benf.cfr.reader.bytecode.analysis.types.discovery.InferredJavaType;
+import org.benf.cfr.reader.util.output.ToStringDumper;
 import org.benf.cfr.reader.api.OutputSinkFactory;
 import org.benf.cfr.reader.util.getopt.OptionsImpl;
 import org.junit.jupiter.api.Test;
@@ -22,6 +29,24 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WrapperLiteralCastTest {
+    @Test
+    void narrowsOnlyIntegerLiteralsForNarrowBoxedTypes() {
+        assertCast("Byte", "(byte)65");
+        assertCast("Short", "(short)65");
+        assertCast("Character", "(char)65");
+        assertCast("Integer", "65");
+    }
+
+    private static void assertCast(String wrapper, String expectedSuffix) {
+        JavaRefTypeInstance target = JavaRefTypeInstance.createTypeConstant("java.lang." + wrapper);
+        CastExpression expression = new CastExpression(BytecodeLoc.NONE,
+                new InferredJavaType(target, InferredJavaType.Source.TEST),
+                new Literal(TypedLiteral.getInt(65)));
+        String source = ToStringDumper.toString(expression);
+        assertTrue(source.matches("\\((?:java\\.lang\\.)?" + wrapper + "\\)" +
+                java.util.regex.Pattern.quote(expectedSuffix)), source);
+    }
+
     @Test
     void recompilesNarrowedBoxedConstructorArguments(@TempDir Path temporaryDirectory) throws Exception {
         Path classFile = Paths.get("target", "test-classes", "org", "benf", "cfr", "test",
