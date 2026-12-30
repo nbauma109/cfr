@@ -37,6 +37,22 @@ class WrapperLiteralCastTest {
         assertCast("Integer", "65");
     }
 
+    @Test
+    void doesNotAddNarrowingToNonIntegerLiteralsOrExpressions() {
+        JavaRefTypeInstance boxedLong = JavaRefTypeInstance.createTypeConstant("java.lang.Long");
+        CastExpression longCast = new CastExpression(BytecodeLoc.NONE,
+                new InferredJavaType(boxedLong, InferredJavaType.Source.TEST),
+                new Literal(TypedLiteral.getLong(65)));
+        assertEquals("(java.lang.Long)65L", ToStringDumper.toString(longCast));
+
+        JavaRefTypeInstance object = JavaRefTypeInstance.createTypeConstant("java.lang.Object");
+        CastExpression outerCast = new CastExpression(BytecodeLoc.NONE,
+                new InferredJavaType(object, InferredJavaType.Source.TEST), longCast);
+        String output = ToStringDumper.toString(outerCast);
+        assertTrue(output.startsWith("(java.lang.Object)"), output);
+        assertTrue(output.endsWith("(java.lang.Long)65L"), output);
+    }
+
     private static void assertCast(String wrapper, String expectedSuffix) {
         JavaRefTypeInstance target = JavaRefTypeInstance.createTypeConstant("java.lang." + wrapper);
         CastExpression expression = new CastExpression(BytecodeLoc.NONE,
