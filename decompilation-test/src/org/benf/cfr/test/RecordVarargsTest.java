@@ -2,6 +2,12 @@ package org.benf.cfr.test;
 
 import org.benf.cfr.reader.api.CfrDriver;
 import org.benf.cfr.reader.api.OutputSinkFactory;
+import org.benf.cfr.reader.entities.ClassFile;
+import org.benf.cfr.reader.entities.ClassFileField;
+import org.benf.cfr.reader.state.ClassFileSourceImpl;
+import org.benf.cfr.reader.state.DCCommonState;
+import org.benf.cfr.reader.util.bytestream.BaseByteData;
+import org.benf.cfr.reader.util.output.ToStringDumper;
 import org.benf.cfr.reader.util.getopt.OptionsImpl;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +20,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class RecordVarargsTest {
     @Test
@@ -47,6 +54,25 @@ class RecordVarargsTest {
         assertTrue(!source.contains("..."), source);
         assertTrue(Pattern.compile("RecordTest2\\s*\\(\\s*(?:java\\.lang\\.)?String\\s+one\\s*\\)")
                 .matcher(source).find(), source);
+    }
+
+    @Test
+    void ignoresVarargsFormattingForScalarFields() throws Exception {
+        Path classFile = Paths.get("decompilation-test", "test-data", "precompiled_tests",
+                "java_16", "org", "benf", "cfr", "tests", "RecordTest1.class");
+        OptionsImpl options = new OptionsImpl(Collections.<String, String>emptyMap());
+        ClassFile owner = new ClassFile(new BaseByteData(Files.readAllBytes(classFile)),
+                classFile.toString(), new DCCommonState(options, new ClassFileSourceImpl(options)));
+        ClassFileField firstName = owner.getFields().stream()
+                .filter(field -> "firstName".equals(field.getFieldName())).findFirst().get();
+
+        // Invalid varargs metadata must not turn a scalar component into an array type.
+        ToStringDumper normal = new ToStringDumper();
+        firstName.dumpAsRecord(normal, owner, false);
+        ToStringDumper requestedVarargs = new ToStringDumper();
+        firstName.dumpAsRecord(requestedVarargs, owner, true);
+        assertEquals(normal.toString(), requestedVarargs.toString());
+        assertTrue(requestedVarargs.toString().endsWith("String firstName"), requestedVarargs.toString());
     }
 
     private static String decompile(String simpleClassName) {
