@@ -322,7 +322,8 @@ public class RecordRewriter {
     }
 
     private static void hideConstructorIfEmpty(Method canonicalCons) {
-        if (canonicalCons.hasDumpableAttributes() || canonicalCons.getCodeAttribute() == null) return;
+        if (canonicalCons.hasDumpableAttributes()) return;
+        if (canonicalCons.getCodeAttribute() == null) return;
         Op04StructuredStatement code = canonicalCons.getAnalysis();
         if (code.getStatement().isEffectivelyNOP()) {
             canonicalCons.hideDead();
