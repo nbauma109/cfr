@@ -20,6 +20,24 @@ class EnumConstantAnnotationsTest {
     void retainsAnnotationsOnEnumConstants() {
         Path classFile = Paths.get("target", "test-classes", "org", "benf", "cfr", "test",
                 "EnumConstantAnnotationFixture.class");
+        String source = decompile(classFile);
+        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?FieldMarker\\s+FIRST\\b")
+                .matcher(source).find(), source);
+        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?FieldMarker\\(value=\\\"second\\\"\\)\\s+SECOND\\b")
+                .matcher(source).find(), source);
+    }
+
+    @Test
+    void leavesUnannotatedConstantsUnannotated() {
+        Path classFile = Paths.get("decompilation-test", "test-data", "precompiled_tests",
+                "java_8", "org", "benf", "cfr", "tests", "EnumTest1.class");
+        String source = decompile(classFile);
+        assertTrue(Pattern.compile("\\bFOO\\s*,\\s*BAR\\s*,\\s*BAP\\b")
+                .matcher(source).find(), source);
+        assertTrue(!source.contains("@"), source);
+    }
+
+    private static String decompile(Path classFile) {
         assertTrue(Files.exists(classFile), "Missing enum class file: " + classFile);
 
         StringBuilder decompiledSource = new StringBuilder();
@@ -44,10 +62,6 @@ class EnumConstantAnnotationsTest {
                 .build();
         driver.analyse(Collections.singletonList(classFile.toAbsolutePath().toString()));
 
-        String source = decompiledSource.toString();
-        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?FieldMarker\\s+FIRST\\b")
-                .matcher(source).find(), source);
-        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?FieldMarker\\(value=\\\"second\\\"\\)\\s+SECOND\\b")
-                .matcher(source).find(), source);
+        return decompiledSource.toString();
     }
 }
