@@ -50,7 +50,8 @@ class WrapperLiteralCastTest {
                 new InferredJavaType(object, InferredJavaType.Source.TEST), longCast);
         String output = ToStringDumper.toString(outerCast);
         assertTrue(output.startsWith("(java.lang.Object)"), output);
-        assertTrue(output.endsWith("(java.lang.Long)65L"), output);
+        assertTrue(output.equals("(java.lang.Object)(java.lang.Long)65L") ||
+                output.equals("(java.lang.Object)((java.lang.Long)65L)"), output);
     }
 
     private static void assertCast(String wrapper, String expectedSuffix) {
