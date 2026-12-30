@@ -20,6 +20,29 @@ class RecordMemberAnnotationsTest {
     void preservesConstructorParameterAndAccessorAnnotations() {
         Path classFile = Paths.get("decompilation-test", "test-fixtures", "records",
                 "AnnotatedRecordFixture.class");
+        String output = decompile(classFile);
+        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?ConstructorMarker\\s+AnnotatedRecordFixture\\s*\\(")
+                .matcher(output).find(), output);
+        assertTrue(Pattern.compile("AnnotatedRecordFixture\\s*\\(\\s*@(\\w+\\.)?ParameterMarker\\s+int\\s+value\\s*\\)")
+                .matcher(output).find(), output);
+        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?TypeMarker\\s+int\\s+value\\s*\\(")
+                .matcher(output).find(), output);
+    }
+
+    @Test
+    void hidesUnannotatedImplicitConstructorAndAccessors() {
+        Path classFile = Paths.get("decompilation-test", "test-data", "precompiled_tests",
+                "java_16", "org", "benf", "cfr", "tests", "RecordTest1.class");
+        String output = decompile(classFile);
+        assertTrue(Pattern.compile("record\\s+RecordTest1\\s*\\(\\s*(?:java\\.lang\\.)?String\\s+firstName,\\s*(?:java\\.lang\\.)?String\\s+lastName\\s*\\)")
+                .matcher(output).find(), output);
+        assertTrue(!Pattern.compile("\\b(?:String|java\\.lang\\.String)\\s+(?:firstName|lastName)\\s*\\(")
+                .matcher(output).find(), output);
+        assertTrue(!Pattern.compile("(?m)^\\s*(?:public\\s+)?RecordTest1\\s*\\(")
+                .matcher(output).find(), output);
+    }
+
+    private static String decompile(Path classFile) {
         assertTrue(Files.isRegularFile(classFile), "Missing compiled record fixture: " + classFile);
 
         StringBuilder source = new StringBuilder();
@@ -44,12 +67,6 @@ class RecordMemberAnnotationsTest {
                 .build();
         driver.analyse(Collections.singletonList(classFile.toAbsolutePath().toString()));
 
-        String output = source.toString();
-        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?ConstructorMarker\\s+AnnotatedRecordFixture\\s*\\(")
-                .matcher(output).find(), output);
-        assertTrue(Pattern.compile("AnnotatedRecordFixture\\s*\\(\\s*@(\\w+\\.)?ParameterMarker\\s+int\\s+value\\s*\\)")
-                .matcher(output).find(), output);
-        assertTrue(Pattern.compile("@(?:[\\w$.]+\\.)?TypeMarker\\s+int\\s+value\\s*\\(")
-                .matcher(output).find(), output);
+        return source.toString();
     }
 }
