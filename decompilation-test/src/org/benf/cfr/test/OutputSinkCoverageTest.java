@@ -4,6 +4,8 @@ import org.benf.cfr.reader.api.CfrDriver;
 import org.benf.cfr.reader.api.OutputSinkFactory;
 import org.benf.cfr.reader.api.SinkReturns;
 import org.benf.cfr.reader.util.getopt.OptionsImpl;
+import org.benf.cfr.reader.util.output.SinkDumperFactory;
+import org.benf.cfr.reader.util.output.SummaryDumper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -125,6 +127,85 @@ class OutputSinkCoverageTest {
 
             assertDoesNotThrow(() -> driver(factory, true)
                     .analyse(Collections.singletonList(fixtureClassFile())), javaSink.name());
+        }
+    }
+
+    @Test
+    void fallsBackToStringSinksWhenNoPreferredSinkIsAdvertised() {
+        for (boolean discard : new boolean[]{false, true}) {
+            Map<OutputSinkFactory.SinkType, List<String>> received =
+                    new java.util.EnumMap<>(OutputSinkFactory.SinkType.class);
+            OutputSinkFactory factory = new OutputSinkFactory() {
+                @Override
+                public List<SinkClass> getSupportedSinks(SinkType type, Collection<SinkClass> available) {
+                    return Collections.emptyList();
+                }
+
+                @Override
+                public <T> Sink<T> getSink(SinkType type, SinkClass sinkClass) {
+                    assertEquals(SinkClass.STRING, sinkClass);
+                    if (discard) return null;
+                    return value -> received.computeIfAbsent(type, ignored -> new ArrayList<>())
+                            .add((String) value);
+                }
+            };
+            assertDoesNotThrow(() -> driver(factory, false)
+                    .analyse(Collections.singletonList(fixtureClassFile())));
+            SinkDumperFactory dumpers = new SinkDumperFactory(factory,
+                    new OptionsImpl(Collections.<String, String>emptyMap()));
+            dumpers.getProgressDumper().analysingPath("sample.jar");
+            SummaryDumper summary = dumpers.getSummaryDumper();
+            summary.notify("summary marker");
+            summary.close();
+            dumpers.getExceptionDumper().noteException("missing.class", "exception marker",
+                    new IllegalArgumentException("missing"));
+
+            if (discard) {
+                assertTrue(received.isEmpty());
+            } else {
+                assertTrue(received.get(OutputSinkFactory.SinkType.JAVA).get(0)
+                        .contains("class " + FIXTURE));
+                assertTrue(received.get(OutputSinkFactory.SinkType.PROGRESS)
+                        .contains("Analysing path sample.jar"));
+                assertTrue(received.get(OutputSinkFactory.SinkType.SUMMARY).stream()
+                        .anyMatch(value -> value.contains("summary marker")));
+                assertTrue(received.get(OutputSinkFactory.SinkType.EXCEPTION)
+                        .contains("exception marker"));
+            }
+        }
+    }
+
+    @Test
+    void deliversStructuredExceptionsAndDiscardsNullExceptionSinks() {
+        for (boolean discard : new boolean[]{false, true}) {
+            List<SinkReturns.ExceptionMessage> messages = new ArrayList<>();
+            OutputSinkFactory factory = new OutputSinkFactory() {
+                @Override
+                public List<SinkClass> getSupportedSinks(SinkType type, Collection<SinkClass> available) {
+                    return Collections.singletonList(SinkClass.EXCEPTION_MESSAGE);
+                }
+
+                @Override
+                public <T> Sink<T> getSink(SinkType type, SinkClass sinkClass) {
+                    assertEquals(SinkType.EXCEPTION, type);
+                    assertEquals(SinkClass.EXCEPTION_MESSAGE, sinkClass);
+                    if (discard) return null;
+                    return value -> messages.add((SinkReturns.ExceptionMessage) value);
+                }
+            };
+            Exception failure = new IllegalArgumentException("missing");
+            SinkDumperFactory dumpers = new SinkDumperFactory(factory,
+                    new OptionsImpl(Collections.<String, String>emptyMap()));
+            assertDoesNotThrow(() -> dumpers.getExceptionDumper()
+                    .noteException("missing.class", "diagnostic", failure));
+            if (discard) {
+                assertTrue(messages.isEmpty());
+            } else {
+                assertEquals(1, messages.size());
+                assertEquals("missing.class", messages.get(0).getPath());
+                assertEquals("diagnostic", messages.get(0).getMessage());
+                assertEquals(failure, messages.get(0).getThrownException());
+            }
         }
     }
 
