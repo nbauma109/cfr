@@ -37,9 +37,25 @@ class RecordVarargsTest {
                 .matcher(source).find(), source);
     }
 
+    @Test
+    void preservesMultipleComponentsWithAnOverloadedConstructor() {
+        Path classFile = Paths.get("decompilation-test", "test-data", "precompiled_tests",
+                "java_16", "org", "benf", "cfr", "tests", "RecordTest2.class");
+        String source = decompile(classFile);
+        assertTrue(Pattern.compile("record\\s+RecordTest2\\s*\\(\\s*(?:java\\.lang\\.)?String\\s+firstName,\\s*(?:java\\.lang\\.)?String\\s+lastName,\\s*RecordTest2\\s+child\\s*\\)")
+                .matcher(source).find(), source);
+        assertTrue(!source.contains("..."), source);
+        assertTrue(Pattern.compile("RecordTest2\\s*\\(\\s*(?:java\\.lang\\.)?String\\s+one\\s*\\)")
+                .matcher(source).find(), source);
+    }
+
     private static String decompile(String simpleClassName) {
         Path classFile = Paths.get("decompilation-test", "fixtures", "record-varargs",
                 simpleClassName + ".class");
+        return decompile(classFile);
+    }
+
+    private static String decompile(Path classFile) {
         assertTrue(Files.exists(classFile), "Missing record fixture: " + classFile);
 
         StringBuilder output = new StringBuilder();
